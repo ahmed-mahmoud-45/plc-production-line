@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Production Line — PLC + SCADA Simulation</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background:#0b0f14; color:#dbe4ee; font:14px/1.45 system-ui, sans-serif; padding:12px; }
+  .topbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
+  .topbar h1 { font-size:17px; letter-spacing:.4px; color:#e8eff7; }
+  .topbar .sub { color:#7d8da1; font-size:12px; }
+  #alarmbar { display:none; background:#7f1d1d; color:#fecaca; padding:7px 12px; border-radius:8px;
+              font-weight:600; margin-bottom:10px; }
+  #alarmbar.on { display:block; animation:blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity:.55; } }
+  .stage { overflow-x:auto; border:1px solid #1e2a38; border-radius:12px; background:#10151c; }
+  canvas { display:block; width:1180px; max-width:none; }
+  .panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; margin-top:10px; }
+  .panel { border:1px solid #1e2a38; border-radius:12px; padding:12px; background:#0e141b; }
+  .panel h2 { font-size:12px; text-transform:uppercase; letter-spacing:1px; color:#7d8da1; margin-bottom:8px; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; }
+  button { font:600 13px system-ui; padding:9px 14px; border-radius:8px; border:1px solid #2a3a4d;
+           background:#16202c; color:#dbe4ee; cursor:pointer; }
+  button:active { transform:translateY(1px); }
+  .b-start { background:#14532d; border-color:#166534; }
+  .b-stop  { background:#57310a; border-color:#92400e; }
+  .b-estop { background:#7f1d1d; border-color:#b91c1c; border-radius:999px; padding:9px 18px; }
+  .b-estop.tripped { outline:3px solid #ef4444; }
+  .recipes { display:flex; gap:6px; margin-top:10px; align-items:center; }
+  .recipes span { font-size:12px; color:#7d8da1; margin-right:4px; }
+  .rcp { width:34px; height:26px; border-radius:6px; border:2px solid #2a3a4d; padding:0; }
+  .rcp.sel { border-color:#e8eff7; }
+  .rcp.blue { background:#3b82f6; } .rcp.green { background:#22c55e; } .rcp.metal { background:#9ca3af; }
+  table { width:100%; border-collapse:collapse; font:12px/1.6 ui-monospace,monospace; }
+  td { padding:1px 4px; } td:first-child { color:#7d8da1; white-space:nowrap; }
+  td:last-child { text-align:right; font-weight:600; }
+  .on { color:#4ade80; } .off { color:#54657a; } .val { color:#93c5fd; }
+  #alarmlist { list-style:none; font-size:13px; }
+  #alarmlist li { padding:4px 0; border-bottom:1px dashed #1e2a38; display:flex; gap:8px; }
+  #alarmlist li:last-child { border-bottom:0; }
+  .sev-crit { color:#f87171; font-weight:700; } .sev-warn { color:#fbbf24; font-weight:700; }
+  .ok { color:#4ade80; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .stat { background:#101a26; border-radius:8px; padding:8px 10px; }
+  .stat b { display:block; font-size:20px; color:#e8eff7; }
+  .stat span { font-size:11px; color:#7d8da1; }
+  footer { margin-top:12px; color:#54657a; font-size:12px; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>Smart Production Line</h1>
+    <span class="sub">PLC scan-cycle controller + SCADA HMI &middot; tank supply &middot; machining &middot; assembly &middot; vision inspection &middot; AS/RS warehouse</span>
+  </div>
+  <div id="alarmbar"></div>
+  <div class="stage"><canvas id="cv" width="1180" height="440"></canvas></div>
+  <div class="panels">
+    <div class="panel">
+      <h2>Operator controls</h2>
+      <div class="btns">
+        <button class="b-start" id="btnStart" type="button">&#9654; START</button>
+        <button class="b-stop" id="btnStop" type="button">&#9632; STOP</button>
+        <button class="b-estop" id="btnEstop" type="button">E-STOP</button>
+        <button id="btnReset" type="button">RESET ALARMS</button>
+        <button id="btnUnload" type="button">UNLOAD WAREHOUSE</button>
+        <button id="btnSpeed" type="button">Speed &times;1</button>
+      </div>
+      <div class="recipes">
+        <span>RECIPE</span>
+        <button class="rcp blue sel" data-r="blue" type="button" title="Blue"></button>
+        <button class="rcp green" data-r="green" type="button" title="Green"></button>
+        <button class="rcp metal" data-r="metal" type="button" title="Metal"></button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>PLC watch table</h2>
+      <table id="watch"></table>
+    </div>
+    <div class="panel">
+      <h2>Alarms</h2>
+      <ul id="alarmlist"></ul>
+    </div>
+    <div class="panel">
+      <h2>Production</h2>
+      <div class="stats">
+        <div class="stat"><b id="stGood">0</b><span>good parts stored</span></div>
+        <div class="stat"><b id="stRej">0</b><span>rejected</span></div>
+        <div class="stat"><b id="stRate">0%</b><span>first-pass yield</span></div>
+        <div class="stat"><b id="stScan">0</b><span>PLC scans</span></div>
+      </div>
+    </div>
+  </div>
+  <footer>Simulation project &middot; logic mirrors <code>logic.st</code> (IEC 61131-3 Structured Text) &middot; tag map in <code>docs/IO_LIST.md</code></footer>
+<script src="plc.js"></script>
+<script src="sim.js"></script>
+<script src="hmi.js"></script>
+</body>
+</html>
