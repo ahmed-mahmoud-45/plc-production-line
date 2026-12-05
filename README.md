@@ -6,7 +6,7 @@ latched alarms) running a virtual process with an animated SCADA/HMI screen.
 No special software needed: the whole thing runs in any browser, on a laptop
 or a phone.
 
-![HMI screen — smart production line SCADA view](hmi.png)
+<img width="1220" height="900" alt="SCADA/HMI screen of the simulated production line" src="https://github.com/user-attachments/assets/bb45ef38-7575-4f57-bdf7-03198514343d" />
 
 Inspired by full Factory I/O + Siemens S7-1500 production-line builds
 (tank farm, machining pairs, assembly, vision inspection, AS/RS storage),
@@ -46,7 +46,6 @@ hmi.js       SCADA screen — canvas visualization, watch table, alarms
 logic.st     the same control program in IEC 61131-3 Structured Text
 test.js      headless test run of the whole line (node test.js)
 docs/        IO_LIST.md, SEQUENCE.md, ALARM_TABLE.md, LADDER_DIAGRAM.md
-hmi.png      screenshot of the SCADA screen
 ```
 
 ## Porting to a real PLC
